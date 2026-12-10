@@ -1,0 +1,1335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AoW Trading Hall Prices</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 44px;
+      transition: background 0.3s, color 0.3s;
+    }
+
+    :root {
+      --bg: #f0f2f5;
+      --text: #333;
+      --card-bg: #fff;
+      --card-border: #d0d5dd;
+      --header-bg: #fff;
+      --row-even: #ffffff;
+      --row-odd: #f8f9fa;
+      --cell-border: #d0d5dd;
+      --sticky-bg: #e8ecf1;
+      --bs-header-bg: #f8f9fa;
+    }
+
+    body.dark {
+      --bg: #1a1a2e;
+      --text: #eee;
+      --card-bg: #16213e;
+      --card-border: #2a2a4a;
+      --header-bg: #16213e;
+      --row-even: #1e1e3a;
+      --row-odd: #16213e;
+      --cell-border: #2a2a4a;
+      --sticky-bg: #0f3460;
+      --bs-header-bg: #1a1a3e;
+    }
+
+    .top-bar {
+      background: var(--header-bg);
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      border-bottom: 1px solid var(--card-border);
+    }
+
+    .top-bar h1 {
+      font-size: 1.1rem;
+      color: var(--text);
+      margin-right: 8px;
+      white-space: nowrap;
+    }
+
+    .skeleton-container {
+      padding: 12px;
+    }
+
+    .skeleton-header {
+      height: 40px;
+      background: var(--card-border);
+      border-radius: 6px;
+      margin-bottom: 12px;
+      animation: shimmer 1.5s infinite;
+    }
+
+    .skeleton-table {
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .skeleton-row {
+      display: flex;
+      border-bottom: 1px solid var(--card-border);
+    }
+
+    .skeleton-row:last-child {
+      border-bottom: none;
+    }
+
+    .skeleton-cell {
+      flex: 1;
+      height: 28px;
+      margin: 6px 4px;
+      background: var(--card-border);
+      border-radius: 4px;
+      animation: shimmer 1.5s infinite;
+    }
+
+    .skeleton-cell:nth-child(odd) {
+      animation-delay: 0.2s;
+    }
+
+    .skeleton-cell:nth-child(even) {
+      animation-delay: 0.4s;
+    }
+
+    .skeleton-cell.narrow {
+      flex: 0.5;
+    }
+
+    @keyframes shimmer {
+      0% { opacity: 0.4; }
+      50% { opacity: 1; }
+      100% { opacity: 0.4; }
+    }
+
+    .table-card {
+      margin: 12px;
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--card-bg);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+
+    .table-wrapper {
+      overflow: auto;
+      max-height: 75vh;
+      max-width: calc(100vw - 24px);
+    }
+
+    table {
+      border-collapse: separate;
+      border-spacing: 0;
+      width: 100%;
+      min-width: 800px;
+      font-size: 13px;
+    }
+
+    thead th {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: var(--header-bg);
+      box-shadow: 0 1px 0 var(--cell-border);
+    }
+
+    thead tr:first-child th {
+      background: var(--header-bg);
+    }
+
+    body.dark thead .col-index,
+    body.dark thead .col-date {
+      background: #0f3460 !important;
+    }
+
+    thead tr:nth-child(2) th {
+      top: 33px;
+      background: var(--bs-header-bg);
+      box-shadow: 0 1px 0 var(--cell-border);
+    }
+
+    thead .col-index,
+    thead .col-date {
+      z-index: 15;
+    }
+
+    th, td {
+      padding: 4px 7px;
+      text-align: center;
+      border: 1px solid var(--cell-border);
+      white-space: nowrap;
+    }
+
+    /* Header row 1: Hero names */
+    .hero-header th {
+      background: var(--header-bg);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 13px;
+      border-bottom: none;
+    }
+
+    /* Separator between heroes */
+    .sell-cell {
+      border-right: 2px solid #999 !important;
+    }
+
+    .buysell-sell {
+      border-right: 2px solid #999 !important;
+    }
+
+    body.dark .sell-cell,
+    body.dark .buysell-sell {
+      border-right: 2px solid #555 !important;
+    }
+
+    /* Header row 2: Buy/Sell */
+    .buysell-header th {
+      background: var(--bs-header-bg) !important;
+      color: var(--text);
+      font-weight: 600;
+      font-size: 12px;
+    }
+
+    .col-index {
+      background: var(--sticky-bg) !important;
+      color: #e94560;
+      font-weight: 700;
+      position: sticky;
+      left: 0;
+      z-index: 2;
+      box-shadow: 2px 0 2px rgba(0,0,0,0.05);
+    }
+
+    .col-date {
+      background: var(--sticky-bg) !important;
+      color: var(--text);
+      font-weight: 600;
+      text-align: left;
+      padding-left: 6px;
+      position: sticky;
+      left: 30px;
+      z-index: 2;
+      box-shadow: 2px 0 2px rgba(0,0,0,0.05);
+    }
+
+    /* Alternating row colors */
+    tbody tr:nth-child(even) {
+      background: var(--row-even);
+    }
+
+    tbody tr:nth-child(odd) {
+      background: var(--row-odd);
+    }
+
+    /* Today highlight */
+    tbody tr.row-today {
+      background: #dbeafe !important;
+      border-left: 3px solid #1d4ed8;
+      outline: 1.5px solid #2563eb;
+    }
+
+    tbody tr.row-today td.col-index,
+    tbody tr.row-today td.col-date {
+      background: #bfdbfe !important;
+      font-weight: 700;
+    }
+
+    body.dark tbody tr.row-today {
+      background: #1e3a5f !important;
+      border-left: 3px solid #3b82f6;
+      outline: 1.5px solid #3b82f6;
+    }
+
+    body.dark tbody tr.row-today td.col-index,
+    body.dark tbody tr.row-today td.col-date {
+      background: #1a3050 !important;
+      color: #93c5fd;
+    }
+
+    /* Dark mode toggle */
+    .dark-toggle {
+      background: none;
+      border: 1px solid var(--card-border);
+      border-radius: 50%;
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.3s;
+    }
+
+    .dark-toggle:hover {
+      transform: rotate(30deg);
+    }
+
+    .dark-toggle svg {
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: var(--text);
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* Row 14 highlight (best sell day) */
+    tbody tr.row-14 {
+      background: #ffe0e0 !important;
+      border: 2px solid #e94560;
+    }
+
+    tbody tr.row-14 td {
+      border-top: 2px solid #e94560;
+      border-bottom: 2px solid #e94560;
+    }
+
+    body.dark tbody tr.row-14 {
+      background: #3d1525 !important;
+    }
+
+    body.dark tbody tr.row-14 td {
+      color: #fca5a5;
+    }
+
+    /* Row 0 highlight (best buy day) */
+    tbody tr.row-0 {
+      background: #d4f8e8 !important;
+      border: 2px solid #0a8a7a;
+    }
+
+    tbody tr.row-0 td {
+      border-top: 2px solid #0a8a7a;
+      border-bottom: 2px solid #0a8a7a;
+    }
+
+    body.dark tbody tr.row-0 {
+      background: #0f3d2d !important;
+    }
+
+    body.dark tbody tr.row-0 td {
+      color: #6ee7b7;
+    }
+
+    /* Buy column */
+    .buy-cell {
+      color: #0a8a7a;
+    }
+
+    /* Sell column */
+    .sell-cell {
+      color: #d63031;
+    }
+
+    /* Hero color bands - Light (pastel/soft) */
+    .hero-color-0 { background-color: #ffd4b0 !important; color: #5a3010; }
+    .hero-color-1 { background-color: #b8ece8 !important; color: #1a4a45; }
+    .hero-color-2 { background-color: #fff3b8 !important; color: #5a4e10; }
+    .hero-color-3 { background-color: #c8f0e6 !important; color: #1a4a3a; }
+    .hero-color-4 { background-color: #f9c4c4 !important; color: #5a1a1a; }
+    .hero-color-5 { background-color: #d8ccee !important; color: #3a2a5a; }
+    .hero-color-6 { background-color: #d0ecf5 !important; color: #1a3a4a; }
+    .hero-color-7 { background-color: #fddde8 !important; color: #5a2038; }
+    .hero-color-8 { background-color: #e0d4ec !important; color: #3a2550; }
+    .hero-color-9 { background-color: #d4f2e0 !important; color: #1a4a2a; }
+    .hero-color-10 { background-color: #ffedaa !important; color: #5a4800; }
+    .hero-color-11 { background-color: #c4bef5 !important; color: #2a2060; }
+    .hero-color-12 { background-color: #fec4d8 !important; color: #5a1a35; }
+    .hero-color-13 { background-color: #b0ece8 !important; color: #0a4a48; }
+    .hero-color-14 { background-color: #f0c4b5 !important; color: #5a2515; }
+
+    /* Hero color bands - Dark (fully opaque, no transparency) */
+    body.dark .hero-color-0 { background-color: #7a3d15 !important; color: #ffbe8a; box-shadow: 0 1px 0 #2a2a4a; }
+    body.dark .hero-color-1 { background-color: #1a5c56 !important; color: #8eeee7; box-shadow: 0 1px 0 #2a2a4a; }
+    body.dark .hero-color-2 { background-color: #6b5c1a !important; color: #ffe66d; box-shadow: 0 1px 0 #2a2a4a; }
+    body.dark .hero-color-3 { background-color: #2a5c4a !important; color: #b5f0e0; box-shadow: 0 1px 0 #2a2a4a; }
+    body.dark .hero-color-4 { background-color: #6b2a2a !important; color: #f5a8a8; box-shadow: 0 1px 0 #2a2a4a; }
+    body.dark .hero-color-5 { background-color: #3d2d5e !important; color: #cbb8f0; box-shadow: 0 1px 0 #2a2a4a; }
+    body.dark .hero-color-6 { background-color: #2a4a5a !important; color: #b8e4f5; box-shadow: 0 1px 0 #2a2a4a; }
+    body.dark .hero-color-7 { background-color: #6b3048 !important; color: #fccfe0; box-shadow: 0 1px 0 #2a2a4a; }
+    body.dark .hero-color-8 { background-color: #4a3560 !important; color: #d4c0e8; box-shadow: 0 1px 0 #2a2a4a; }
+    body.dark .hero-color-9 { background-color: #2a5a3d !important; color: #c5f0d8; box-shadow: 0 1px 0 #2a2a4a; }
+    body.dark .hero-color-10 { background-color: #6b5510 !important; color: #ffe66d; box-shadow: 0 1px 0 #2a2a4a; }
+    body.dark .hero-color-11 { background-color: #2d2570 !important; color: #a89cf0; box-shadow: 0 1px 0 #2a2a4a; }
+    body.dark .hero-color-12 { background-color: #6b2545 !important; color: #f8a0c8; box-shadow: 0 1px 0 #2a2a4a; }
+    body.dark .hero-color-13 { background-color: #0a5a58 !important; color: #70e8e5; box-shadow: 0 1px 0 #2a2a4a; }
+    body.dark .hero-color-14 { background-color: #6b3020 !important; color: #f0a088; box-shadow: 0 1px 0 #2a2a4a; }
+
+    .buysell-buy {
+      background-color: rgba(10, 138, 122, 0.1) !important;
+      color: #0a8a7a;
+    }
+
+    .buysell-sell {
+      background-color: rgba(214, 48, 49, 0.1) !important;
+      color: #d63031;
+    }
+
+    body.dark .buysell-buy {
+      background-color: #122e2b !important;
+      color: #4ecdc4;
+    }
+
+    body.dark .buysell-sell {
+      background-color: #2e1520 !important;
+      color: #ff6b6b;
+    }
+
+    /* Hero column highlight */
+    .hero-col-highlight {
+      box-shadow: inset 0 0 0 2px #888;
+      background-color: rgba(0, 0, 0, 0.04) !important;
+    }
+
+    body.dark .hero-col-highlight {
+      box-shadow: inset 0 0 0 2px #fff;
+      background-color: rgba(255, 255, 255, 0.08) !important;
+    }
+
+    .hero-header th[data-hero-idx] {
+      cursor: pointer;
+    }
+
+    /* Row highlight on date click */
+    .row-highlight td {
+      box-shadow: inset 0 0 0 2px #888;
+    }
+
+    body.dark .row-highlight td {
+      box-shadow: inset 0 0 0 2px #aaa;
+    }
+
+    tbody .col-date {
+      cursor: pointer;
+    }
+
+    /* Click counter styles */
+    .buy-cell, .sell-cell {
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .buy-cell:hover, .sell-cell:hover {
+      opacity: 0.8;
+    }
+
+    .buy-cell.clicked-1 { background: linear-gradient(to top, rgba(10,138,122,0.35) 20%, transparent 20%); }
+    .buy-cell.clicked-2 { background: linear-gradient(to top, rgba(10,138,122,0.35) 40%, transparent 40%); }
+    .buy-cell.clicked-3 { background: linear-gradient(to top, rgba(10,138,122,0.35) 60%, transparent 60%); }
+    .buy-cell.clicked-4 { background: linear-gradient(to top, rgba(10,138,122,0.35) 80%, transparent 80%); }
+    .buy-cell.clicked-5 { background: linear-gradient(to top, rgba(10,138,122,0.35) 100%, transparent 100%); }
+
+    .sell-cell.clicked-1 { background: linear-gradient(to top, rgba(214,48,49,0.35) 20%, transparent 20%); }
+    .sell-cell.clicked-2 { background: linear-gradient(to top, rgba(214,48,49,0.35) 40%, transparent 40%); }
+    .sell-cell.clicked-3 { background: linear-gradient(to top, rgba(214,48,49,0.35) 60%, transparent 60%); }
+    .sell-cell.clicked-4 { background: linear-gradient(to top, rgba(214,48,49,0.35) 80%, transparent 80%); }
+    .sell-cell.clicked-5 { background: linear-gradient(to top, rgba(214,48,49,0.35) 100%, transparent 100%); }
+
+    .totals-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .totals-bar table {
+      border-collapse: collapse;
+      min-width: auto;
+    }
+
+    .totals-bar th, .totals-bar td {
+      border: 1px solid var(--card-border);
+      padding: 3px 12px;
+      text-align: center;
+      font-size: 13px;
+    }
+
+    .totals-bar .buy-label {
+      background: rgba(10, 138, 122, 0.1);
+      color: #0a8a7a;
+    }
+
+    .totals-bar .sell-label {
+      background: rgba(214, 48, 49, 0.1);
+      color: #d63031;
+    }
+
+    .totals-bar .buy-val {
+      color: #0a8a7a;
+      min-width: 60px;
+    }
+
+    .totals-bar .sell-val {
+      color: #d63031;
+      min-width: 60px;
+    }
+
+    body.dark .totals-bar .buy-label {
+      background: rgba(78, 205, 196, 0.1);
+      color: #4ecdc4;
+    }
+
+    body.dark .totals-bar .sell-label {
+      background: rgba(255, 107, 107, 0.1);
+      color: #ff6b6b;
+    }
+
+    body.dark .totals-bar .buy-val { color: #4ecdc4; }
+    body.dark .totals-bar .sell-val { color: #ff6b6b; }
+
+    .totals-bar .reset-btn {
+      padding: 3px 12px;
+      background: none;
+      color: #e94560;
+      border: 1px solid var(--card-border);
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+    }
+
+    .totals-bar .reset-btn:hover {
+      background: rgba(233, 69, 96, 0.1);
+    }
+
+    /* Hero filter dropdown */
+    .filter-dropdown {
+      position: relative;
+      display: inline-block;
+    }
+
+    .filter-btn {
+      padding: 4px 12px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .filter-btn:hover {
+      opacity: 0.8;
+    }
+
+    .filter-menu {
+      display: none;
+      position: fixed;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 6px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      padding: 8px 0;
+      z-index: 9999;
+      min-width: 160px;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+
+    .filter-menu.open {
+      display: block;
+    }
+
+    .filter-menu label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 14px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .filter-menu label:hover {
+      opacity: 0.8;
+    }
+
+    .filter-menu input[type="checkbox"] {
+      accent-color: #0a8a7a;
+    }
+
+    .filter-menu .hero-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* Developer credit */
+    .dev-credit {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 10px 16px;
+      border-top: 1px solid var(--card-border);
+      background: var(--card-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text);
+      opacity: 0.9;
+      z-index: 50;
+    }
+
+    .dev-credit svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    .dev-credit a {
+      color: #5865F2;
+      text-decoration: none;
+      font-weight: 700;
+      transition: opacity 0.2s;
+    }
+
+    .dev-credit a:hover {
+      text-decoration: underline;
+      opacity: 1;
+    }
+
+    /* Responsive - Large screens */
+    @media (min-width: 1400px) {
+      .table-card {
+        margin: 16px 24px;
+      }
+
+      .table-wrapper {
+        max-height: 80vh;
+      }
+
+      .top-bar {
+        padding: 10px 24px;
+      }
+    }
+
+    /* Responsive - Tablet */
+    @media (max-width: 768px) {
+      .top-bar {
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 6px 8px;
+        align-items: center;
+      }
+
+      .top-bar h1 {
+        font-size: 13px;
+        width: auto;
+        margin-right: 0;
+        order: 1;
+      }
+
+      .filter-btn {
+        font-size: 13px;
+        padding: 6px 12px;
+        order: 2;
+        margin-right: auto;
+      }
+
+      .dark-toggle {
+        width: 32px;
+        height: 32px;
+        order: 3;
+      }
+
+      .dark-toggle svg {
+        width: 16px;
+        height: 16px;
+      }
+
+      .totals-bar {
+        padding: 4px 8px !important;
+      }
+
+      .totals-bar th, .totals-bar td {
+        padding: 1px 4px;
+        font-size: 10px;
+      }
+
+      .totals-bar .buy-val,
+      .totals-bar .sell-val {
+        min-width: 25px;
+      }
+
+      table {
+        font-size: 11px;
+      }
+
+      th, td {
+        padding: 3px 5px;
+      }
+
+      .table-card {
+        margin: 0 4px;
+        border-radius: 4px;
+      }
+
+      .table-wrapper {
+        max-height: 65vh;
+      }
+
+      .dev-credit {
+        font-size: 12px;
+        padding: 6px 8px;
+      }
+    }
+
+    /* Responsive - Small mobile */
+    @media (max-width: 480px) {
+      .top-bar h1 {
+        font-size: 12px;
+      }
+
+      .filter-btn {
+        font-size: 11px;
+        padding: 3px 8px;
+      }
+
+      .dark-toggle {
+        width: 26px;
+        height: 26px;
+      }
+
+      .dark-toggle svg {
+        width: 14px;
+        height: 14px;
+      }
+
+      .totals-bar th, .totals-bar td {
+        padding: 2px 4px;
+        font-size: 10px;
+      }
+
+      .totals-bar .buy-val,
+      .totals-bar .sell-val {
+        min-width: 30px;
+      }
+
+      .reset-btn {
+        font-size: 10px;
+        padding: 3px 8px;
+      }
+
+      table {
+        font-size: 10px;
+      }
+
+      th, td {
+        padding: 2px 3px;
+      }
+
+      .table-card {
+        margin: 0 2px;
+        border-radius: 2px;
+      }
+
+      .table-wrapper {
+        max-height: 60vh;
+      }
+
+      .dev-credit {
+        font-size: 11px;
+        padding: 4px 6px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="filter-menu" id="filterMenu"></div>
+
+  <div id="loading">
+    <div class="skeleton-container">
+      <div class="skeleton-header"></div>
+      <div class="skeleton-table">
+        <div class="skeleton-row">
+          <div class="skeleton-cell narrow"></div>
+          <div class="skeleton-cell narrow"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+        </div>
+        <div class="skeleton-row">
+          <div class="skeleton-cell narrow"></div>
+          <div class="skeleton-cell narrow"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+        </div>
+        <div class="skeleton-row">
+          <div class="skeleton-cell narrow"></div>
+          <div class="skeleton-cell narrow"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+        </div>
+        <div class="skeleton-row">
+          <div class="skeleton-cell narrow"></div>
+          <div class="skeleton-cell narrow"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+        </div>
+        <div class="skeleton-row">
+          <div class="skeleton-cell narrow"></div>
+          <div class="skeleton-cell narrow"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+        </div>
+        <div class="skeleton-row">
+          <div class="skeleton-cell narrow"></div>
+          <div class="skeleton-cell narrow"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+        </div>
+        <div class="skeleton-row">
+          <div class="skeleton-cell narrow"></div>
+          <div class="skeleton-cell narrow"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+        </div>
+        <div class="skeleton-row">
+          <div class="skeleton-cell narrow"></div>
+          <div class="skeleton-cell narrow"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+          <div class="skeleton-cell"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="tableContainer" style="display:none;">
+    <div class="top-bar">
+      <h1>AoW Trading Hall Prices</h1>
+      <button class="filter-btn" id="filterBtn">Heroes ▾</button>
+      <button class="dark-toggle" id="darkToggle" title="Toggle Dark Mode">
+        <svg id="moonIcon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+        <svg id="sunIcon" viewBox="0 0 24 24" style="display:none"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+      </button>
+    </div>
+    <div class="table-card">
+      <div class="table-wrapper" id="tableWrapper">
+        <table id="priceTable">
+          <thead id="tableHead"></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="totals-bar" style="padding:4px 12px; width: fit-content;">
+      <table>
+        <tr>
+          <th class="buy-label">Buy</th>
+          <td class="buy-val" id="buyTotal">0</td>
+          <th class="sell-label">Sell</th>
+          <td class="sell-val" id="sellTotal">0</td>
+        </tr>
+      </table>
+      <button class="reset-btn" id="resetBtn" title="Reset"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>
+    </div>
+    <div class="dev-credit">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+      Designed & Developed by <a href="https://discord.com/users/691802404244422688" target="_blank" rel="noopener">Dakheel ᴿᴳᴿ</a>
+    </div>
+  </div>
+
+  <script>
+    // Your Google Sheet links, published as CSV (File > Share > Publish to web > CSV)
+    const CSV_URL = '';        // prices tab
+    const IMAGE_CSV_URL = '';  // optional: hero images tab
+
+    async function fetchHeroImages() {
+      if (!IMAGE_CSV_URL) return {};
+      try {
+        const res = await fetch(IMAGE_CSV_URL);
+        if (!res.ok) return {};
+        const text = await res.text();
+        const rows = parseCsv(text);
+        const out = {};
+        for (let r = 1; r < rows.length; r++) {
+          const name = (rows[r][0] || '').trim().toLowerCase();
+          const url = (rows[r][1] || '').trim();
+          if (name && url) out[name] = url;
+        }
+        return out;
+      } catch { return {}; }
+    }
+
+    function parseCsv(text) {
+      const rows = [];
+      let current = '';
+      let inQuotes = false;
+      let row = [];
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (ch === '"') {
+          if (inQuotes && text[i + 1] === '"') {
+            current += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === ',' && !inQuotes) {
+          row.push(current);
+          current = '';
+        } else if ((ch === '\n' || ch === '\r') && !inQuotes) {
+          if (ch === '\r' && text[i + 1] === '\n') i++;
+          row.push(current);
+          current = '';
+          if (row.length > 0) rows.push(row);
+          row = [];
+        } else {
+          current += ch;
+        }
+      }
+      row.push(current);
+      if (row.length > 0 && row.some(c => c.trim())) rows.push(row);
+      return rows;
+    }
+
+    // Stable key for a hero: the filter matches columns by name, not by position
+    function heroKey(name) {
+      return String(name || '').trim().toLowerCase().replace(/"/g, '');
+    }
+
+    function setHeroVisible(key, show) {
+      document.querySelectorAll('[data-hero="' + key + '"]').forEach(el => {
+        el.style.display = show ? '' : 'none';
+      });
+    }
+
+    function buildHeroList(header) {
+      const heroes = [];
+      const seen = new Set();
+      for (let i = 0; i < header.length; i++) {
+        const cell = (header[i] || '').trim();
+        const m = cell.match(/^(.*)\s+(Buy|Sell)$/i);
+        if (m) {
+          const name = m[1].trim();
+          if (!seen.has(name.toLowerCase())) {
+            seen.add(name.toLowerCase());
+            heroes.push({ name, buyIdx: i, sellIdx: null });
+          }
+          const hero = heroes.find(h => h.name.toLowerCase() === name.toLowerCase());
+          if (hero) {
+            if (m[2].toLowerCase() === 'buy') hero.buyIdx = i;
+            else hero.sellIdx = i;
+          }
+        }
+      }
+      return heroes;
+    }
+
+    function renderTable(rows, heroImages) {
+      const header = rows[0];
+      const heroes = buildHeroList(header).reverse();
+      heroImages = heroImages || {};
+
+      // Find date and index columns
+      const dateIdx = header.findIndex(h => (h || '').trim().toLowerCase() === 'date');
+      const colAIdx = 0; // First column is the cycle index
+
+      const thead = document.getElementById('tableHead');
+      const tbody = document.getElementById('tableBody');
+
+      // Header row 1: Hero names (spanning 2 columns each)
+      let heroRow = '<tr class="hero-header">';
+      heroRow += '<th class="col-index" rowspan="2">#</th>';
+      heroRow += '<th class="col-date" rowspan="2">Date</th>';
+      heroes.forEach((hero, idx) => {
+        const colorClass = `hero-color-${idx % 15}`;
+        const imgUrl = heroImages[hero.name.toLowerCase()] || '';
+        const imgHtml = imgUrl ? `<img src="${imgUrl}" style="width:24px;height:24px;border-radius:50%;vertical-align:middle;margin-right:4px;object-fit:cover;" onerror="this.style.display='none'">` : '';
+        heroRow += `<th colspan="2" class="${colorClass}" data-hero-idx="${idx}" data-hero="${heroKey(hero.name)}">${imgHtml}${hero.name}</th>`;
+      });
+      heroRow += '</tr>';
+
+      // Header row 2: Buy/Sell
+      let bsRow = '<tr class="buysell-header">';
+      heroes.forEach((hero, idx) => {
+        bsRow += `<th class="buysell-buy" data-hero-idx="${idx}" data-hero="${heroKey(hero.name)}">Buy</th>`;
+        bsRow += `<th class="buysell-sell" data-hero-idx="${idx}" data-hero="${heroKey(hero.name)}">Sell</th>`;
+      });
+      bsRow += '</tr>';
+
+      thead.innerHTML = heroRow + bsRow;
+
+      // Get today's date in YYYY/MM/DD format (UTC)
+      const now = new Date();
+      const todayDate = now.getUTCFullYear() + '/' + String(now.getUTCMonth() + 1).padStart(2, '0') + '/' + String(now.getUTCDate()).padStart(2, '0');
+
+      // Data rows
+      let bodyHtml = '';
+      for (let r = 1; r < rows.length; r++) {
+        const row = rows[r];
+        const colA = (row[colAIdx] || '').trim();
+        const date = dateIdx >= 0 ? (row[dateIdx] || '').trim() : '';
+
+        let rowClass = '';
+        if (date === todayDate) rowClass = 'row-today';
+        if (colA === '0') rowClass += ' row-0';
+        if (colA === '14') rowClass += ' row-14';
+        rowClass = rowClass.trim();
+
+        bodyHtml += `<tr class="${rowClass}">`;
+        bodyHtml += `<td class="col-index">${colA}</td>`;
+        bodyHtml += `<td class="col-date">${date}</td>`;
+
+        heroes.forEach((hero, idx) => {
+          const buyVal = hero.buyIdx != null ? (row[hero.buyIdx] || '').trim() : '';
+          const sellVal = hero.sellIdx != null ? (row[hero.sellIdx] || '').trim() : '';
+          bodyHtml += `<td class="buy-cell" data-hero-idx="${idx}" data-hero="${heroKey(hero.name)}">${buyVal}</td>`;
+          bodyHtml += `<td class="sell-cell" data-hero-idx="${idx}" data-hero="${heroKey(hero.name)}">${sellVal}</td>`;
+        });
+
+        bodyHtml += '</tr>';
+      }
+      tbody.innerHTML = bodyHtml;
+
+      // Heatmap: color cells by price intensity per hero column
+      lastHeroes = heroes;
+      applyHeatmap(heroes);
+
+      // Click hero name to highlight column
+      document.querySelectorAll('.hero-header th[data-hero-idx]').forEach(th => {
+        th.addEventListener('click', () => {
+          const idx = th.dataset.heroIdx;
+          const cells = document.querySelectorAll(`[data-hero-idx="${idx}"]`);
+          const isHighlighted = th.classList.contains('hero-col-highlight');
+          cells.forEach(c => {
+            if (isHighlighted) c.classList.remove('hero-col-highlight');
+            else c.classList.add('hero-col-highlight');
+          });
+        });
+      });
+
+      // Click date to highlight row
+      document.querySelectorAll('tbody .col-date').forEach(td => {
+        td.addEventListener('click', () => {
+          const tr = td.parentElement;
+          tr.classList.toggle('row-highlight');
+        });
+      });
+    }
+
+    function applyHeatmap(heroes) {
+      heroes.forEach((hero, idx) => {
+        const buyCells = document.querySelectorAll(`.buy-cell[data-hero-idx="${idx}"]`);
+        const sellCells = document.querySelectorAll(`.sell-cell[data-hero-idx="${idx}"]`);
+
+        colorCells(buyCells, 'buy');
+        colorCells(sellCells, 'sell');
+      });
+    }
+
+    function colorCells(cells, type) {
+      const vals = [];
+      cells.forEach(c => {
+        const v = parseFloat(c.textContent);
+        if (!isNaN(v)) vals.push(v);
+      });
+      if (vals.length === 0) return;
+
+      const min = Math.min(...vals);
+      const max = Math.max(...vals);
+      const range = max - min || 1;
+      const dark = document.body.classList.contains('dark');
+
+      cells.forEach(c => {
+        const v = parseFloat(c.textContent);
+        if (isNaN(v)) return;
+
+        const ratio = (v - min) / range;
+
+        if (type === 'buy') {
+          const intensity = 1 - ratio;
+          c.style.backgroundColor = dark
+            ? `rgba(78, 205, 196, ${0.03 + intensity * 0.18})`
+            : `rgba(10, 138, 122, ${0.05 + intensity * 0.25})`;
+          if (v === min) {
+            c.style.backgroundColor = dark ? 'rgba(78, 205, 196, 0.25)' : 'rgba(10, 138, 122, 0.3)';
+            c.title = '⬇ Lowest Buy';
+          }
+          if (v === max) {
+            c.style.backgroundColor = dark ? 'rgba(255, 107, 107, 0.15)' : 'rgba(214, 48, 49, 0.15)';
+            c.title = '⬆ Highest Buy';
+          }
+        } else {
+          const intensity = ratio;
+          c.style.backgroundColor = dark
+            ? `rgba(78, 205, 196, ${0.03 + intensity * 0.18})`
+            : `rgba(10, 138, 122, ${0.05 + intensity * 0.25})`;
+          if (v === max) {
+            c.style.backgroundColor = dark ? 'rgba(78, 205, 196, 0.25)' : 'rgba(10, 138, 122, 0.3)';
+            c.title = '⬆ Highest Sell';
+          }
+          if (v === min) {
+            c.style.backgroundColor = dark ? 'rgba(255, 107, 107, 0.15)' : 'rgba(214, 48, 49, 0.15)';
+            c.title = '⬇ Lowest Sell';
+          }
+        }
+      });
+    }
+
+    async function loadData() {
+      try {
+        if (!CSV_URL) throw new Error('set CSV_URL at the top of the script in index.html');
+        const res = await fetch(CSV_URL);
+        if (!res.ok) throw new Error('Failed to fetch CSV');
+        const text = await res.text();
+        const rows = parseCsv(text);
+        if (rows.length < 2) throw new Error('No data');
+
+        // Show table immediately without images
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('tableContainer').style.display = 'block';
+        renderTable(rows, {});
+        initHeroFilter(rows, {});
+        initClickCounter();
+
+        // Load images in background, then update
+        fetchHeroImages().then(heroImages => {
+          if (Object.keys(heroImages).length > 0) {
+            renderTable(rows, heroImages);
+            initHeroFilter(rows, heroImages);
+            initClickCounter();
+          }
+        });
+
+        // Set dynamic left offset for date column
+        const firstIdx = document.querySelector('.col-index');
+        if (firstIdx) {
+          const idxWidth = firstIdx.offsetWidth;
+          document.querySelectorAll('.col-date').forEach(el => {
+            el.style.left = idxWidth + 'px';
+          });
+        }
+      } catch (err) {
+        document.getElementById('loading').textContent = '❌ Error loading data: ' + err.message;
+      }
+    }
+
+    const HERO_COLORS = ['#ff8c42','#4ecdc4','#ffe66d','#95e1d3','#f38181','#aa96da','#a8d8ea','#fcbad3','#c3aed6','#b5e8cc','#ffd93d','#6c5ce7','#fd79a8','#00cec9','#e17055'];
+    let filterInitialized = false;
+    function initHeroFilter(rows, heroImages) {
+      const header = rows[0];
+      const heroes = buildHeroList(header);
+      heroImages = heroImages || {};
+      const menu = document.getElementById('filterMenu');
+      const btn = document.getElementById('filterBtn');
+
+      let html = '<label style="border-bottom:1px solid #ddd;padding-bottom:6px;margin-bottom:4px;font-weight:700;"><input type="checkbox" checked id="filterSelectAll"> Select All</label>';
+      heroes.forEach((hero, idx) => {
+        const imgUrl = heroImages[hero.name.toLowerCase()] || '';
+        const imgHtml = imgUrl ? `<img src="${imgUrl}" style="width:24px;height:24px;border-radius:50%;object-fit:cover;" onerror="this.style.display='none'">` : `<span class="hero-dot" style="background:${HERO_COLORS[idx % HERO_COLORS.length]}"></span>`;
+        html += `<label><input type="checkbox" checked data-filter-hero="${heroKey(hero.name)}">${imgHtml}${hero.name}</label>`;
+      });
+      menu.innerHTML = html;
+
+      const selectAllCb = document.getElementById('filterSelectAll');
+      selectAllCb.addEventListener('change', () => {
+        const checked = selectAllCb.checked;
+        menu.querySelectorAll('input[data-filter-hero]').forEach(cb => {
+          cb.checked = checked;
+          setHeroVisible(cb.dataset.filterHero, checked);
+        });
+        saveFilterState();
+      });
+
+      if (!filterInitialized) {
+        filterInitialized = true;
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          menu.classList.toggle('open');
+          if (menu.classList.contains('open')) {
+            const rect = btn.getBoundingClientRect();
+            menu.style.top = (rect.bottom + 4) + 'px';
+            menu.style.left = rect.left + 'px';
+          }
+        });
+
+        document.addEventListener('click', (e) => {
+          if (!menu.contains(e.target) && e.target !== btn) {
+            menu.classList.remove('open');
+          }
+        });
+      }
+
+      menu.querySelectorAll('input[data-filter-hero]').forEach(cb => {
+        cb.addEventListener('change', () => {
+          setHeroVisible(cb.dataset.filterHero, cb.checked);
+          const all = menu.querySelectorAll('input[data-filter-hero]');
+          selectAllCb.checked = [...all].every(x => x.checked);
+          saveFilterState();
+        });
+      });
+
+      // Restore saved filter state
+      restoreFilterState();
+    }
+
+    function initClickCounter() {
+      let buyTotal = 0;
+      let sellTotal = 0;
+
+      const buyTotalEl = document.getElementById('buyTotal');
+      const sellTotalEl = document.getElementById('sellTotal');
+
+      function updateTotals() {
+        buyTotalEl.textContent = buyTotal;
+        sellTotalEl.textContent = sellTotal;
+      }
+
+      document.querySelectorAll('.buy-cell, .sell-cell').forEach(cell => {
+        const price = parseFloat(cell.textContent);
+        if (isNaN(price)) return;
+
+        let count = 0;
+        cell.addEventListener('click', () => {
+          const isBuy = cell.classList.contains('buy-cell');
+
+          if (count >= 5) {
+            // Reset this cell
+            if (isBuy) buyTotal -= price * count;
+            else sellTotal -= price * count;
+            count = 0;
+            cell.className = cell.className.replace(/clicked-\d/g, '').trim();
+          } else {
+            count++;
+            if (isBuy) buyTotal += price;
+            else sellTotal += price;
+            cell.className = cell.className.replace(/clicked-\d/g, '').trim();
+            cell.classList.add('clicked-' + count);
+          }
+          updateTotals();
+        });
+      });
+
+      document.getElementById('resetBtn').addEventListener('click', () => {
+        buyTotal = 0;
+        sellTotal = 0;
+        updateTotals();
+        document.querySelectorAll('.buy-cell, .sell-cell').forEach(c => {
+          c.className = c.className.replace(/clicked-\d/g, '').trim();
+        });
+        // Reset all click counts
+        initClickCounter();
+      });
+    }
+
+    // Dark mode toggle
+    const darkToggle = document.getElementById('darkToggle');
+    if (localStorage.getItem('darkMode') === 'true') {
+      document.body.classList.add('dark');
+      document.getElementById('moonIcon').style.display = 'none';
+      document.getElementById('sunIcon').style.display = '';
+    }
+    let lastHeroes = null;
+    darkToggle.addEventListener('click', () => {
+      document.body.classList.toggle('dark');
+      const isDark = document.body.classList.contains('dark');
+      document.getElementById('moonIcon').style.display = isDark ? 'none' : '';
+      document.getElementById('sunIcon').style.display = isDark ? '' : 'none';
+      localStorage.setItem('darkMode', isDark);
+      // Re-apply heatmap with correct colors
+      if (lastHeroes) applyHeatmap(lastHeroes);
+    });
+
+    // Save/restore hero filter selections
+    function saveFilterState() {
+      const cbs = document.querySelectorAll('#filterMenu input[data-filter-hero]');
+      const state = {};
+      cbs.forEach(cb => { state[cb.dataset.filterHero] = cb.checked; });
+      localStorage.setItem('heroFilterByName', JSON.stringify(state));
+    }
+
+    function restoreFilterState() {
+      localStorage.removeItem('heroFilter');
+      const saved = localStorage.getItem('heroFilterByName');
+      if (!saved) return;
+      try {
+        const state = JSON.parse(saved);
+        const menu = document.getElementById('filterMenu');
+        const cbs = menu.querySelectorAll('input[data-filter-hero]');
+        cbs.forEach(cb => {
+          const key = cb.dataset.filterHero;
+          // heroes not in the saved state (newly added to the sheet) stay visible
+          const show = state[key] !== false;
+          cb.checked = show;
+          setHeroVisible(key, show);
+        });
+        const selectAll = document.getElementById('filterSelectAll');
+        if (selectAll) selectAll.checked = [...cbs].every(cb => cb.checked);
+      } catch {}
+    }
+
+    // Load data on page open, then schedule daily refresh at 3:05 AM Saudi time (UTC+3)
+    loadData();
+    function scheduleNextRefresh() {
+      const now = new Date();
+      const saudi = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Riyadh' }));
+      const target = new Date(saudi);
+      target.setHours(3, 5, 0, 0);
+      if (saudi >= target) target.setDate(target.getDate() + 1);
+      const diff = target.getTime() - saudi.getTime();
+      setTimeout(() => {
+        loadData();
+        scheduleNextRefresh();
+      }, diff);
+    }
+    scheduleNextRefresh();
+  </script>
+</body>
+</html>
